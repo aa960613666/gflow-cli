@@ -493,13 +493,22 @@ class GenerationSurface(WorkspaceSurface):
             await download_btn.click(timeout=10_000)
             await page.wait_for_timeout(500)
 
+            # Locale-invariant structural anchor (AGENTS.md Locale-Invariance): every menu
+            # item is a bare ``button[role=menuitem][mat-menu-item]`` whose only distinguishing
+            # text is translated (「原始大小 (2K)」 / "Original size"), so no attribute or icon
+            # separates the original from the upscaled entries. What IS structural: the
+            # original-size entry is the FIRST item and is always enabled (it is the free,
+            # always-available one); upscaled tiers follow and are ``disabled`` when the plan
+            # does not grant them. Measured zh-CN and en menus both list original first.
+            # Pick the first ENABLED menuitem; fall back to the first if all are disabled.
             items = page.locator('[role="menuitem"]')
             await items.first.wait_for(state="visible", timeout=5_000)
             count = await items.count()
             pick = 0
             for i in range(count):
-                text = (await items.nth(i).inner_text()).lower()
-                if ("original" in text) or ("原始" in text) or ("tamanho original" in text):
+                item = items.nth(i)
+                disabled = await item.is_disabled()
+                if not disabled and (await item.get_attribute("aria-disabled")) != "true":
                     pick = i
                     break
 
